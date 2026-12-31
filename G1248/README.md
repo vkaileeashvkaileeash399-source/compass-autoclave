@@ -22,3 +22,16 @@ Single-screen 2D logic game built with HTML5 Canvas and vanilla JS.
   2. Press `Space` (or click the glowing teal center seal, or dwell for `1.5s`) to sterilize Tray 1. Starter hint dismisses.
   3. Repeat for 3 more rigs (e.g., Rig 1, Rig 2, Rig 3) until `GOAL` reaches `4 / 4`.
 - **Observed Result**: HUD updates live on each clean pass (`COMBO` chains up, `TIME` extends by `+2.2s`), and upon reaching `4 / 4`, the HUD freezes and the **Level 1 Complete** overlay appears with `"All sealed trays sterilized within the safe pressure band."`.
+
+## Step 19 Regression Test Results
+
+- **Syntax & Static Check**: `node --check G1248/game.js` exited with code `0` (no syntax errors).
+- **Level 1 -> Next -> Level 2 -> Play Again**:
+  - Level 1 (`goal: 4`, `time: 45s`, `hazardsActive: false`) transitions via `#nextBtn` to Level 2 (`goal: 6`, `time: 38s`, `hazardsActive: true`, `maxStorms: 2`).
+  - Level 2 win shows **Play Again**, restoring `state.level = 1`.
+- **Keyboard & Pointer**: Shared `actionOpenSteam`, `actionVentSteam`, `sterilizeReadyRigs`, and `selectRig` handlers verified; `evt.repeat` ignored and `heldKeys` cleared on `blur`.
+- **Boundary Cases & Failure**:
+  - Redline (`pressure > 0.85`) resets `dwell = 0` and `combo = 1`.
+  - Countdown expiry (`timeLeft <= 0`) triggers `Level N Failed` with exact tray count and score, guarded by `if (state.completed) return;`.
+- **Three Restarts**: `Retry` / `R` calls `resetGame()`, clearing `storms`, `pulses`, `heldKeys`, `selectedRigId`, `dwell`, and `flash` without adding extra `requestAnimationFrame` loops.
+- **Unrun Checks**: Live browser rendering and Web Audio playback were not run in Chrome because `DevToolsActivePort` was unavailable (`chrome://inspect/#remote-debugging` not enabled).
