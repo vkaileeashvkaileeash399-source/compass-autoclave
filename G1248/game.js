@@ -17,6 +17,8 @@
   const ROWS = 2;
   const SAFE_MIN = 0.42;
   const SAFE_MAX = 0.74;
+  const REDLINE = 0.85;
+  const DWELL_TARGET = 1.5;
 
   const OPENING_RIGS = [
     { dir: 1, targetDir: 0, pressure: 0.30 },
@@ -67,12 +69,14 @@
           dir: init.dir,
           targetDir: init.targetDir,
           pressure: init.pressure,
+          dwell: 0,
           blocked: false,
           flash: 0,
           reset: {
             dir: init.dir,
             targetDir: init.targetDir,
             pressure: init.pressure,
+            dwell: 0,
             status: "idle",
           },
         });
@@ -304,6 +308,34 @@
       rig.pressure = Math.max(0.05, rig.pressure - dt * 0.015);
       if (rig.flash > 0) rig.flash = Math.max(0, rig.flash - dt * 2.5);
       if (rig.flash < 0) rig.flash = Math.min(0, rig.flash + dt * 2.5);
+
+      if (rig.pressure > REDLINE) {
+        // Stop immediately above redline
+        rig.dwell = 0;
+        rig.flash = -1;
+        state.combo = 1;
+        continue;
+      }
+
+      if (rig.dir === rig.targetDir && rig.pressure >= SAFE_MIN && rig.pressure <= SAFE_MAX) {
+        rig.dwell += dt;
+        if (rig.dwell >= DWELL_TARGET) {
+          rig.dwell = 0;
+          rig.status = "completed";
+          rig.flash = 1;
+          state.score += 100 * state.combo;
+          state.trays += 1;
+          state.hintDismissed = true;
+          state.combo = Math.min(8, state.combo + 1);
+          state.timeLeft = Math.min(60, state.timeLeft + 2.2);
+          rig.targetDir = (rig.targetDir + 1) % 4;
+          rig.dir = (rig.targetDir + 2) % 4;
+          rig.pressure = 0.28;
+          state.pulses.push({ x: rig.x, y: rig.y, r: rig.radius, alpha: 1 });
+        }
+      } else {
+        rig.dwell = Math.max(0, rig.dwell - dt * 0.8);
+      }
     }
 
     for (let i = state.storms.length - 1; i >= 0; i--) {
@@ -489,6 +521,16 @@
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
     ctx.fillStyle = ready ? "#3dd6b5" : "#1c3850";
     ctx.fill();
+
+    // Dwell progress ring around center seal
+    if (rig.dwell > 0) {
+      const pct = Math.min(1, rig.dwell / DWELL_TARGET);
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+      ctx.strokeStyle = "#3dd6b5";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
 
     // Pressure bar below rig
     const barW = 84;
