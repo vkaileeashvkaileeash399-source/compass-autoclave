@@ -1,0 +1,24 @@
+# G1248 — Compass Autoclave
+
+Single-screen 2D logic game built with HTML5 Canvas and vanilla JS.
+
+## Level 1 Playthrough Verification
+
+### 1. Fresh Load & First Hint
+- **Input**: Open `G1248/index.html`, click **Start** (`#startBtn`).
+- **Observed Result**: Overlay hides, HUD initializes to `SCORE: 0`, `COMBO: x1`, `GOAL: 0 / 4`, `TIME: 45.0s`, and the starter hint appears at the top of the canvas: `"Hint: Click a rig to align its needle with the gold bearing & enter the green band."` Declination storms remain inactive.
+
+### 2. Incorrect Action
+- **Input**: Press `Space` before any rig is aligned in the safe pressure band (or over-pressurize a rig past redline `0.85`).
+- **Observed Result**: No tray is sterilized, `COMBO` resets to `x1`, and redline over-pressure resets `dwell` to `0` and flashes the rig red.
+
+### 3. Restart (`Retry` / `R`)
+- **Input**: Press `R` (or click **Retry**).
+- **Observed Result**: Game cleanly resets to the opening `OPENING_RIGS` arrangement, `SCORE: 0`, `COMBO: x1`, `GOAL: 0 / 4`, `TIME: 45.0s`, and restores the starter hint.
+
+### 4. Complete Winning Sequence
+- **Input**:
+  1. Click Rig 0 (or press `E`) 3 times to rotate `dir: 1 -> 0` (matching `targetDir: 0`) and bring pressure into `[0.42, 0.74]`.
+  2. Press `Space` (or click the glowing teal center seal, or dwell for `1.5s`) to sterilize Tray 1. Starter hint dismisses.
+  3. Repeat for 3 more rigs (e.g., Rig 1, Rig 2, Rig 3) until `GOAL` reaches `4 / 4`.
+- **Observed Result**: HUD updates live on each clean pass (`COMBO` chains up, `TIME` extends by `+2.2s`), and upon reaching `4 / 4`, the HUD freezes and the **Level 1 Complete** overlay appears with `"All sealed trays sterilized within the safe pressure band."`.
