@@ -50,8 +50,8 @@
   };
 
   const LEVELS = {
-    1: { goal: 4, time: 45, hazardsActive: false, rigs: OPENING_RIGS },
-    2: { goal: 6, time: 40, hazardsActive: true, rigs: LEVEL2_RIGS },
+    1: { goal: 4, time: 45, timeBonus: 2.2, maxStorms: 0, stormInterval: 99, hazardsActive: false, rigs: OPENING_RIGS },
+    2: { goal: 6, time: 38, timeBonus: 2.0, maxStorms: 2, stormInterval: 9, hazardsActive: true, rigs: LEVEL2_RIGS },
   };
 
   const state = {
@@ -192,8 +192,9 @@
     state.score += gained;
     state.trays += ready.length;
     state.hintDismissed = true;
+    const cfg = LEVELS[state.level] || LEVELS[1];
     state.combo = Math.min(8, state.combo + ready.length);
-    state.timeLeft = Math.min(60, state.timeLeft + ready.length * 2.2);
+    state.timeLeft = Math.min(60, state.timeLeft + ready.length * cfg.timeBonus);
 
     for (const rig of ready) {
       rig.dwell = 0;
@@ -366,8 +367,9 @@
     }
 
     if (state.hazardsActive) {
+      const cfg = LEVELS[state.level] || LEVELS[1];
       state.stormTimer += dt;
-      if (state.stormTimer >= 8 && state.storms.length < 3) {
+      if (state.stormTimer >= cfg.stormInterval && state.storms.length < cfg.maxStorms) {
         state.stormTimer = 0;
         state.storms.push(createStorm());
       }
@@ -402,7 +404,7 @@
           state.trays += 1;
           state.hintDismissed = true;
           state.combo = Math.min(8, state.combo + 1);
-          state.timeLeft = Math.min(60, state.timeLeft + 2.2);
+          state.timeLeft = Math.min(60, state.timeLeft + (LEVELS[state.level] || LEVELS[1]).timeBonus);
           rig.targetDir = (rig.targetDir + 1) % 4;
           rig.dir = (rig.targetDir + 2) % 4;
           rig.pressure = 0.28;
