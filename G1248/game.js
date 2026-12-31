@@ -6,6 +6,7 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const startBtn = document.getElementById("startBtn");
+  const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
 
   const scoreVal = document.getElementById("scoreVal");
@@ -32,7 +33,24 @@
     { dir: 0, targetDir: 3, pressure: 0.50 },
   ];
 
+  const LEVEL2_RIGS = [
+    { dir: 2, targetDir: 1, pressure: 0.24 },
+    { dir: 0, targetDir: 3, pressure: 0.36 },
+    { dir: 3, targetDir: 0, pressure: 0.58 },
+    { dir: 1, targetDir: 2, pressure: 0.30 },
+    { dir: 0, targetDir: 2, pressure: 0.46 },
+    { dir: 3, targetDir: 1, pressure: 0.22 },
+    { dir: 2, targetDir: 0, pressure: 0.54 },
+    { dir: 1, targetDir: 3, pressure: 0.34 },
+  ];
+
+  const LEVELS = {
+    1: { goal: 4, time: 45, hazardsActive: false, rigs: OPENING_RIGS },
+    2: { goal: 6, time: 40, hazardsActive: true, rigs: LEVEL2_RIGS },
+  };
+
   const state = {
+    level: 1,
     running: false,
     completed: false,
     score: 0,
@@ -57,10 +75,11 @@
     const spacingX = (canvas.width - marginX * 2) / (COLS - 1);
     const spacingY = (canvas.height - marginY * 2) / (ROWS - 1);
 
+    const cfg = LEVELS[state.level] || LEVELS[1];
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const init = OPENING_RIGS[idx];
+        const init = cfg.rigs[idx];
         rigs.push({
           id: idx,
           x: marginX + c * spacingX,
@@ -100,40 +119,47 @@
   }
 
   function resetGame() {
+    const cfg = LEVELS[state.level] || LEVELS[1];
     state.completed = false;
     state.score = 0;
     state.combo = 1;
     state.trays = 0;
-    state.timeLeft = 45;
+    state.timeLeft = cfg.time;
     state.selectedRigId = null;
+    state.heldKeys.clear();
     state.rigs = createRigs();
-    state.storms = [];
+    state.storms = cfg.hazardsActive ? [createStorm()] : [];
     state.pulses = [];
     state.stormTimer = 0;
-    state.hazardsActive = false;
-    state.hintDismissed = false;
+    state.hazardsActive = cfg.hazardsActive;
+    state.hintDismissed = state.level > 1;
+    nextBtn.classList.add("hidden");
     updateHud();
-    if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
-    }
   }
 
   function updateHud() {
     if (state.completed) return;
+    const goal = (LEVELS[state.level] || LEVELS[1]).goal;
     scoreVal.textContent = String(state.score);
     comboVal.textContent = `x${state.combo}`;
-    traysVal.textContent = `${Math.min(state.trays, GOAL_TRAYS)} / ${GOAL_TRAYS}`;
+    traysVal.textContent = `${Math.min(state.trays, goal)} / ${goal}`;
     timeVal.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
     timeVal.style.color = state.timeLeft <= 10 ? "#e85d5d" : "#3dd6b5";
   }
 
   function completeLevel(won, reason) {
+    const goal = (LEVELS[state.level] || LEVELS[1]).goal;
     updateHud();
     state.running = false;
     state.completed = true;
-    overlayTitle.textContent = won ? "Level 1 Complete" : "Level 1 Failed";
-    overlayDesc.textContent = `${reason} (${state.trays} / ${GOAL_TRAYS} trays, Score: ${state.score}).`;
+    overlayTitle.textContent = won ? `Level ${state.level} Complete` : `Level ${state.level} Failed`;
+    overlayDesc.textContent = `${reason} (${state.trays} / ${goal} trays, Score: ${state.score}).`;
     startBtn.textContent = "Retry";
+    if (won && state.level === 1) {
+      nextBtn.classList.remove("hidden");
+    } else {
+      nextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
@@ -172,7 +198,7 @@
       state.pulses.push({ x: rig.x, y: rig.y, r: rig.radius, alpha: 1 });
     }
     updateHud();
-    if (state.trays >= GOAL_TRAYS) {
+    if (state.trays >= (LEVELS[state.level] || LEVELS[1]).goal) {
       completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
@@ -205,7 +231,7 @@
       rig.flash = -1;
     }
     updateHud();
-    if (state.trays >= GOAL_TRAYS) {
+    if (state.trays >= (LEVELS[state.level] || LEVELS[1]).goal) {
       completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
@@ -215,7 +241,7 @@
     selectRig(rig.id);
     rig.pressure = Math.max(0.08, rig.pressure - 0.16);
     updateHud();
-    if (state.trays >= GOAL_TRAYS) {
+    if (state.trays >= (LEVELS[state.level] || LEVELS[1]).goal) {
       completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
@@ -309,6 +335,13 @@
     overlay.classList.add("hidden");
   });
 
+  nextBtn.addEventListener("click", () => {
+    state.level = 2;
+    resetGame();
+    state.running = true;
+    overlay.classList.add("hidden");
+  });
+
   retryBtn.addEventListener("click", () => {
     resetGame();
     state.running = true;
@@ -395,7 +428,7 @@
     }
 
     updateHud();
-    if (state.trays >= GOAL_TRAYS) {
+    if (state.trays >= (LEVELS[state.level] || LEVELS[1]).goal) {
       completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }

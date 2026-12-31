@@ -238,3 +238,24 @@ body {
 #startBtn:active {
   transform: translateY(0);
 }
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.next-btn {
+  background: var(--teal);
+  color: #0b1622;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.next-btn.hidden {
+  display: none;
+}
