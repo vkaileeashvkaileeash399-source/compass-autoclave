@@ -44,6 +44,11 @@
     { dir: 1, targetDir: 3, pressure: 0.34 },
   ];
 
+  const LEVEL2_CONSTRAINTS = {
+    stormBlocksRig: true,
+    stormDwellDrain: 1.8,
+  };
+
   const LEVELS = {
     1: { goal: 4, time: 45, hazardsActive: false, rigs: OPENING_RIGS },
     2: { goal: 6, time: 40, hazardsActive: true, rigs: LEVEL2_RIGS },
@@ -371,6 +376,11 @@
       rig.pressure = Math.max(0.05, rig.pressure - dt * 0.015);
       if (rig.flash > 0) rig.flash = Math.max(0, rig.flash - dt * 2.5);
       if (rig.flash < 0) rig.flash = Math.min(0, rig.flash + dt * 2.5);
+
+      if (rig.blocked && state.level === 2 && LEVEL2_CONSTRAINTS.stormBlocksRig) {
+        rig.dwell = Math.max(0, rig.dwell - dt * LEVEL2_CONSTRAINTS.stormDwellDrain);
+        continue;
+      }
 
       if (rig.pressure > REDLINE) {
         // Stop immediately above redline
