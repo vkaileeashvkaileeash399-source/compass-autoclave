@@ -34,7 +34,7 @@
     </header>
 
     <section class="stage-wrap">
-      <canvas id="gameCanvas" width="900" height="560" aria-label="Compass Autoclave game board"></canvas>
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Compass Autoclave game board"></canvas>
 
       <div id="overlay" class="overlay">
         <div class="panel">
@@ -54,6 +54,15 @@
         </div>
       </div>
     </section>
+
+    <footer class="bottom-bar">
+      <p class="instructions">
+        <strong>Click rig</strong>: cycle valve (+90° &amp; +pressure) &nbsp;|&nbsp;
+        <strong>Right-click / Shift+Click</strong>: vent &nbsp;|&nbsp;
+        <strong>Space / Center seal</strong>: sterilize ready rigs
+      </p>
+      <button id="retryBtn" type="button" class="retry-btn">Retry</button>
+    </footer>
   </main>
 
   <script src="game.js"></script>

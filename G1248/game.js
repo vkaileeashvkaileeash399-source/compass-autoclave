@@ -6,6 +6,7 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const startBtn = document.getElementById("startBtn");
+  const retryBtn = document.getElementById("retryBtn");
 
   const scoreVal = document.getElementById("scoreVal");
   const comboVal = document.getElementById("comboVal");
@@ -190,6 +191,12 @@
   });
 
   startBtn.addEventListener("click", () => {
+    resetGame();
+    state.running = true;
+    overlay.classList.add("hidden");
+  });
+
+  retryBtn.addEventListener("click", () => {
     resetGame();
     state.running = true;
     overlay.classList.add("hidden");
