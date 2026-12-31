@@ -155,6 +155,7 @@
   }
 
   function completeLevel(won, reason) {
+    if (state.completed) return;
     const goal = (LEVELS[state.level] || LEVELS[1]).goal;
     updateHud();
     state.running = false;
