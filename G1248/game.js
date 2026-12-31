@@ -21,6 +21,7 @@
   const REDLINE = 0.85;
   const DWELL_TARGET = 1.5;
   const GOAL_TRAYS = 4;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const OPENING_RIGS = [
     { dir: 1, targetDir: 0, pressure: 0.30 },
@@ -93,11 +94,13 @@
           radius: 54,
           status: "idle",
           dir: init.dir,
+          visualAngle: (init.dir * Math.PI) / 2 - Math.PI / 2,
           targetDir: init.targetDir,
           pressure: init.pressure,
           dwell: 0,
           blocked: false,
           flash: 0,
+          shakeTimer: 0,
           reset: {
             dir: init.dir,
             targetDir: init.targetDir,
@@ -381,6 +384,17 @@
       rig.pressure = Math.max(0.05, rig.pressure - dt * 0.015);
       if (rig.flash > 0) rig.flash = Math.max(0, rig.flash - dt * 2.5);
       if (rig.flash < 0) rig.flash = Math.min(0, rig.flash + dt * 2.5);
+      if (rig.shakeTimer > 0) rig.shakeTimer = Math.max(0, rig.shakeTimer - dt);
+
+      const targetAngle = (rig.dir * Math.PI) / 2 - Math.PI / 2;
+      if (prefersReducedMotion) {
+        rig.visualAngle = targetAngle;
+      } else {
+        let diff = targetAngle - rig.visualAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        rig.visualAngle += diff * Math.min(1, dt * 14);
+      }
 
       if (rig.blocked && state.level === 2 && LEVEL2_CONSTRAINTS.stormBlocksRig) {
         rig.dwell = Math.max(0, rig.dwell - dt * LEVEL2_CONSTRAINTS.stormDwellDrain);
@@ -555,11 +569,12 @@
 
   function drawRig(rig) {
     const ready = isRigReady(rig);
-    const angle = (rig.dir * Math.PI) / 2 - Math.PI / 2;
+    const angle = rig.visualAngle;
     const targetAngle = (rig.targetDir * Math.PI) / 2 - Math.PI / 2;
+    const shakeX = !prefersReducedMotion && rig.shakeTimer > 0 ? Math.sin(rig.shakeTimer * 48) * 4 : 0;
 
     ctx.save();
-    ctx.translate(rig.x, rig.y);
+    ctx.translate(rig.x + shakeX, rig.y);
 
     // Outer brass/teal ring (distinct idle, selected, completed states)
     if (rig.status === "selected") {
