@@ -8,6 +8,7 @@
   const startBtn = document.getElementById("startBtn");
   const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
+  const muteBtn = document.getElementById("muteBtn");
 
   const scoreVal = document.getElementById("scoreVal");
   const comboVal = document.getElementById("comboVal");
@@ -59,6 +60,8 @@
     level: 1,
     running: false,
     completed: false,
+    muted: false,
+    audioCtx: null,
     score: 0,
     combo: 1,
     trays: 0,
@@ -73,6 +76,56 @@
     hazardsActive: false,
     hintDismissed: false,
   };
+
+  function ensureAudio() {
+    if (!state.audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      state.audioCtx = new Ctx();
+    }
+    if (state.audioCtx && state.audioCtx.state === "suspended") {
+      state.audioCtx.resume();
+    }
+  }
+
+  function playCue(type) {
+    if (state.muted) return;
+    ensureAudio();
+    const ctxAudio = state.audioCtx;
+    if (!ctxAudio) return;
+
+    const now = ctxAudio.currentTime;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+
+    if (type === "action") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.07);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } else if (type === "warning") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(130, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === "complete") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523, now);
+      osc.frequency.setValueAtTime(659, now + 0.07);
+      osc.frequency.setValueAtTime(784, now + 0.14);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+  }
 
   function createRigs() {
     const rigs = [];
@@ -196,6 +249,7 @@
     state.score += gained;
     state.trays += ready.length;
     state.hintDismissed = true;
+    playCue("complete");
     const cfg = LEVELS[state.level] || LEVELS[1];
     state.combo = Math.min(8, state.combo + ready.length);
     state.timeLeft = Math.min(60, state.timeLeft + ready.length * cfg.timeBonus);
@@ -352,6 +406,12 @@
     resetGame();
     state.running = true;
     overlay.classList.add("hidden");
+  });
+
+  muteBtn.addEventListener("click", () => {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? "Sound: Off" : "Sound: On";
+    muteBtn.setAttribute("aria-pressed", String(state.muted));
   });
 
   retryBtn.addEventListener("click", () => {
