@@ -37,6 +37,7 @@
     timeLeft: 45,
     lastTime: 0,
     selectedRigId: null,
+    heldKeys: new Set(),
     rigs: [],
     storms: [],
     pulses: [],
@@ -151,27 +152,40 @@
     updateHud();
   }
 
-  function cycleRig(rig, ventOnly) {
-    if (!state.running || rig.blocked) return;
-
+  function selectRig(rigId) {
     for (const r of state.rigs) {
       if (r.status === "selected") r.status = "idle";
     }
-    state.selectedRigId = rig.id;
-    rig.status = "selected";
+    state.selectedRigId = rigId;
+    const rig = state.rigs[rigId];
+    if (rig) rig.status = "selected";
+    return rig;
+  }
 
-    if (ventOnly) {
-      rig.pressure = Math.max(0.08, rig.pressure - 0.16);
-    } else {
-      rig.dir = (rig.dir + 1) % 4;
-      rig.pressure = Math.min(1.0, rig.pressure + 0.14);
-      if (rig.pressure >= 0.96) {
-        // Over-pressure blowoff resets combo and vents pressure
-        rig.pressure = 0.18;
-        state.combo = 1;
-        rig.flash = -1;
-      }
+  function getActiveRig() {
+    if (state.selectedRigId !== null && state.rigs[state.selectedRigId]) {
+      return state.rigs[state.selectedRigId];
     }
+    return selectRig(0);
+  }
+
+  function actionOpenSteam(rig) {
+    if (!state.running || !rig || rig.blocked) return;
+    selectRig(rig.id);
+    rig.dir = (rig.dir + 1) % 4;
+    rig.pressure = Math.min(1.0, rig.pressure + 0.14);
+    if (rig.pressure >= 0.96) {
+      rig.pressure = 0.18;
+      state.combo = 1;
+      rig.flash = -1;
+    }
+    updateHud();
+  }
+
+  function actionVentSteam(rig) {
+    if (!state.running || !rig || rig.blocked) return;
+    selectRig(rig.id);
+    rig.pressure = Math.max(0.08, rig.pressure - 0.16);
     updateHud();
   }
 
@@ -196,8 +210,10 @@
       if (dist <= rig.radius) {
         if (isRigReady(rig) && dist <= 22 && !evt.shiftKey) {
           sterilizeReadyRigs();
+        } else if (evt.shiftKey) {
+          actionVentSteam(rig);
         } else {
-          cycleRig(rig, evt.shiftKey);
+          actionOpenSteam(rig);
         }
         return;
       }
@@ -210,17 +226,42 @@
     const pt = getCanvasPoint(evt);
     for (const rig of state.rigs) {
       if (Math.hypot(pt.x - rig.x, pt.y - rig.y) <= rig.radius) {
-        cycleRig(rig, true);
+        actionVentSteam(rig);
         return;
       }
     }
   });
 
   window.addEventListener("keydown", (evt) => {
-    if (evt.code === "Space" && state.running) {
+    if (!state.running || evt.repeat) return;
+    state.heldKeys.add(evt.code);
+
+    if (evt.code === "Space" || evt.code === "Enter") {
       evt.preventDefault();
       sterilizeReadyRigs();
+    } else if (evt.code === "KeyE" || evt.code === "KeyW" || evt.code === "ArrowUp") {
+      evt.preventDefault();
+      actionOpenSteam(getActiveRig());
+    } else if (evt.code === "KeyQ" || evt.code === "KeyS" || evt.code === "ArrowDown") {
+      evt.preventDefault();
+      actionVentSteam(getActiveRig());
+    } else if (evt.code === "KeyD" || evt.code === "ArrowRight") {
+      evt.preventDefault();
+      const cur = state.selectedRigId ?? -1;
+      selectRig((cur + 1) % state.rigs.length);
+    } else if (evt.code === "KeyA" || evt.code === "ArrowLeft") {
+      evt.preventDefault();
+      const cur = state.selectedRigId ?? 0;
+      selectRig((cur - 1 + state.rigs.length) % state.rigs.length);
     }
+  });
+
+  window.addEventListener("keyup", (evt) => {
+    state.heldKeys.delete(evt.code);
+  });
+
+  window.addEventListener("blur", () => {
+    state.heldKeys.clear();
   });
 
   startBtn.addEventListener("click", () => {
