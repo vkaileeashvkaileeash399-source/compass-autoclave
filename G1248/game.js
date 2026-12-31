@@ -29,6 +29,8 @@
     storms: [],
     pulses: [],
     stormTimer: 0,
+    hazardsActive: false,
+    hintDismissed: false,
   };
 
   function createRigs() {
@@ -76,9 +78,11 @@
     state.trays = 0;
     state.timeLeft = 45;
     state.rigs = createRigs();
-    state.storms = [createStorm()];
+    state.storms = [];
     state.pulses = [];
     state.stormTimer = 0;
+    state.hazardsActive = false;
+    state.hintDismissed = false;
     updateHud();
   }
 
@@ -111,6 +115,7 @@
     const gained = ready.length * 100 * state.combo;
     state.score += gained;
     state.trays += ready.length;
+    state.hintDismissed = true;
     state.combo = Math.min(8, state.combo + ready.length);
     state.timeLeft = Math.min(60, state.timeLeft + ready.length * 2.2);
 
@@ -217,10 +222,12 @@
       return;
     }
 
-    state.stormTimer += dt;
-    if (state.stormTimer >= 8 && state.storms.length < 3) {
-      state.stormTimer = 0;
-      state.storms.push(createStorm());
+    if (state.hazardsActive) {
+      state.stormTimer += dt;
+      if (state.stormTimer >= 8 && state.storms.length < 3) {
+        state.stormTimer = 0;
+        state.storms.push(createStorm());
+      }
     }
 
     for (const rig of state.rigs) {
@@ -260,10 +267,11 @@
   }
 
   function drawChartBackground() {
-    ctx.fillStyle = "#081420";
+    ctx.fillStyle = "#07111b";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = "rgba(61, 214, 181, 0.08)";
+    // Subtle sea-chart graticule
+    ctx.strokeStyle = "rgba(61, 214, 181, 0.06)";
     ctx.lineWidth = 1;
     for (let x = 40; x < canvas.width; x += 40) {
       ctx.beginPath();
@@ -278,8 +286,28 @@
       ctx.stroke();
     }
 
+    // Muted compass rose watermark in center
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.strokeStyle = "rgba(224, 179, 84, 0.08)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 120, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 86, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+      ctx.lineTo(Math.cos(a) * 120, Math.sin(a) * 120);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Route lines connecting rigs
-    ctx.strokeStyle = "rgba(224, 179, 84, 0.16)";
+    ctx.strokeStyle = "rgba(224, 179, 84, 0.14)";
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
     for (let r = 0; r < ROWS; r++) {
@@ -293,6 +321,35 @@
       }
     }
     ctx.setLineDash([]);
+  }
+
+  function drawStarterHint() {
+    if (!state.running || state.hintDismissed) return;
+    const anyReady = state.rigs.some(isRigReady);
+    const text = anyReady
+      ? "Press Space or click the glowing center seal to sterilize!"
+      : "Hint: Click a rig to align its needle with the gold bearing & enter the green band.";
+
+    ctx.save();
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    const padX = 16;
+    const w = ctx.measureText(text).width + padX * 2;
+    const x = (canvas.width - w) / 2;
+    const y = 18;
+
+    ctx.fillStyle = "rgba(16, 33, 49, 0.92)";
+    ctx.strokeStyle = anyReady ? "#3dd6b5" : "#e0b354";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e6f0f5";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, canvas.width / 2, y + 15);
+    ctx.restore();
   }
 
   function drawRig(rig) {
@@ -408,8 +465,9 @@
     update(dt);
     drawChartBackground();
     for (const rig of state.rigs) drawRig(rig);
-    drawStorms();
+    if (state.hazardsActive) drawStorms();
     drawPulses();
+    drawStarterHint();
 
     requestAnimationFrame(loop);
   }
