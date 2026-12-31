@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1248 — Compass Autoclave</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="hud">
+      <div class="brand">
+        <span class="badge">G1248</span>
+        <h1>Compass Autoclave</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="scoreVal" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">COMBO</span>
+          <span id="comboVal" class="value">x1</span>
+        </div>
+        <div class="stat">
+          <span class="label">TRAYS</span>
+          <span id="traysVal" class="value">0</span>
+        </div>
+        <div class="stat timer-stat">
+          <span class="label">TIME</span>
+          <span id="timeVal" class="value">45.0s</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="stage-wrap">
+      <canvas id="gameCanvas" width="900" height="560" aria-label="Compass Autoclave game board"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="panel">
+          <p class="eyebrow">CARTOGRAPHER SEA CHART // RIG CONTROL</p>
+          <h2 id="overlayTitle">Compass Autoclave</h2>
+          <p id="overlayDesc" class="desc">
+            Cycle steam valves on each azimuth-needle autoclave rig to align the needle with its brass bearing
+            and bring pressure into the safe green band. Sterilize ready trays to chain combos and extend the
+            countdown before shifting declination storms block the route.
+          </p>
+          <ul class="controls-list">
+            <li><strong>Click rig</strong>: Cycle steam valve (+90° azimuth &amp; +pressure)</li>
+            <li><strong>Right-click / Shift+Click</strong>: Vent steam (−pressure)</li>
+            <li><strong>Click ready seal / Space</strong>: Sterilize all aligned rigs in safe band</li>
+          </ul>
+          <button id="startBtn" type="button">Start</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

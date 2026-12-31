@@ -1,0 +1,412 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayDesc = document.getElementById("overlayDesc");
+  const startBtn = document.getElementById("startBtn");
+
+  const scoreVal = document.getElementById("scoreVal");
+  const comboVal = document.getElementById("comboVal");
+  const traysVal = document.getElementById("traysVal");
+  const timeVal = document.getElementById("timeVal");
+
+  const COLS = 4;
+  const ROWS = 2;
+  const SAFE_MIN = 0.42;
+  const SAFE_MAX = 0.74;
+
+  const state = {
+    running: false,
+    score: 0,
+    combo: 1,
+    trays: 0,
+    timeLeft: 45,
+    lastTime: 0,
+    rigs: [],
+    storms: [],
+    pulses: [],
+    stormTimer: 0,
+  };
+
+  function createRigs() {
+    const rigs = [];
+    const marginX = 145;
+    const marginY = 155;
+    const spacingX = (canvas.width - marginX * 2) / (COLS - 1);
+    const spacingY = (canvas.height - marginY * 2) / (ROWS - 1);
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const targetDir = Math.floor(Math.random() * 4);
+        const startDir = (targetDir + 1 + Math.floor(Math.random() * 3)) % 4;
+        rigs.push({
+          id: r * COLS + c,
+          x: marginX + c * spacingX,
+          y: marginY + r * spacingY,
+          radius: 54,
+          dir: startDir,
+          targetDir,
+          pressure: 0.25 + Math.random() * 0.25,
+          blocked: false,
+          flash: 0,
+        });
+      }
+    }
+    return rigs;
+  }
+
+  function createStorm() {
+    const fromLeft = Math.random() < 0.5;
+    return {
+      x: fromLeft ? -70 : canvas.width + 70,
+      y: 120 + Math.random() * (canvas.height - 240),
+      vx: (fromLeft ? 1 : -1) * (45 + Math.random() * 35),
+      vy: (Math.random() - 0.5) * 26,
+      radius: 68,
+      angle: 0,
+    };
+  }
+
+  function resetGame() {
+    state.score = 0;
+    state.combo = 1;
+    state.trays = 0;
+    state.timeLeft = 45;
+    state.rigs = createRigs();
+    state.storms = [createStorm()];
+    state.pulses = [];
+    state.stormTimer = 0;
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreVal.textContent = String(state.score);
+    comboVal.textContent = `x${state.combo}`;
+    traysVal.textContent = String(state.trays);
+    timeVal.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
+    timeVal.style.color = state.timeLeft <= 10 ? "#e85d5d" : "#3dd6b5";
+  }
+
+  function isRigReady(rig) {
+    return (
+      !rig.blocked &&
+      rig.dir === rig.targetDir &&
+      rig.pressure >= SAFE_MIN &&
+      rig.pressure <= SAFE_MAX
+    );
+  }
+
+  function sterilizeReadyRigs() {
+    if (!state.running) return;
+    const ready = state.rigs.filter(isRigReady);
+    if (ready.length === 0) {
+      state.combo = 1;
+      updateHud();
+      return;
+    }
+
+    const gained = ready.length * 100 * state.combo;
+    state.score += gained;
+    state.trays += ready.length;
+    state.combo = Math.min(8, state.combo + ready.length);
+    state.timeLeft = Math.min(60, state.timeLeft + ready.length * 2.2);
+
+    for (const rig of ready) {
+      rig.flash = 1;
+      rig.targetDir = Math.floor(Math.random() * 4);
+      rig.dir = (rig.targetDir + 1 + Math.floor(Math.random() * 2)) % 4;
+      rig.pressure = 0.22 + Math.random() * 0.2;
+      state.pulses.push({ x: rig.x, y: rig.y, r: rig.radius, alpha: 1 });
+    }
+    updateHud();
+  }
+
+  function cycleRig(rig, ventOnly) {
+    if (!state.running || rig.blocked) return;
+
+    if (ventOnly) {
+      rig.pressure = Math.max(0.08, rig.pressure - 0.16);
+    } else {
+      rig.dir = (rig.dir + 1) % 4;
+      rig.pressure = Math.min(1.0, rig.pressure + 0.14);
+      if (rig.pressure >= 0.96) {
+        // Over-pressure blowoff resets combo and vents pressure
+        rig.pressure = 0.18;
+        state.combo = 1;
+        rig.flash = -1;
+      }
+    }
+    updateHud();
+  }
+
+  function getCanvasPoint(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (evt.clientX - rect.left) * scaleX,
+      y: (evt.clientY - rect.top) * scaleY,
+    };
+  }
+
+  canvas.addEventListener("click", (evt) => {
+    if (!state.running) return;
+    const pt = getCanvasPoint(evt);
+
+    for (const rig of state.rigs) {
+      const dx = pt.x - rig.x;
+      const dy = pt.y - rig.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= rig.radius) {
+        if (isRigReady(rig) && dist <= 22 && !evt.shiftKey) {
+          sterilizeReadyRigs();
+        } else {
+          cycleRig(rig, evt.shiftKey);
+        }
+        return;
+      }
+    }
+  });
+
+  canvas.addEventListener("contextmenu", (evt) => {
+    evt.preventDefault();
+    if (!state.running) return;
+    const pt = getCanvasPoint(evt);
+    for (const rig of state.rigs) {
+      if (Math.hypot(pt.x - rig.x, pt.y - rig.y) <= rig.radius) {
+        cycleRig(rig, true);
+        return;
+      }
+    }
+  });
+
+  window.addEventListener("keydown", (evt) => {
+    if (evt.code === "Space" && state.running) {
+      evt.preventDefault();
+      sterilizeReadyRigs();
+    }
+  });
+
+  startBtn.addEventListener("click", () => {
+    resetGame();
+    state.running = true;
+    overlay.classList.add("hidden");
+  });
+
+  function update(dt) {
+    if (!state.running) return;
+
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      state.running = false;
+      overlayTitle.textContent = "Shift Complete";
+      overlayDesc.textContent = `Sterilized ${state.trays} sealed trays for a score of ${state.score}.`;
+      startBtn.textContent = "Play Again";
+      overlay.classList.remove("hidden");
+      updateHud();
+      return;
+    }
+
+    state.stormTimer += dt;
+    if (state.stormTimer >= 8 && state.storms.length < 3) {
+      state.stormTimer = 0;
+      state.storms.push(createStorm());
+    }
+
+    for (const rig of state.rigs) {
+      rig.blocked = false;
+      rig.pressure = Math.max(0.05, rig.pressure - dt * 0.015);
+      if (rig.flash > 0) rig.flash = Math.max(0, rig.flash - dt * 2.5);
+      if (rig.flash < 0) rig.flash = Math.min(0, rig.flash + dt * 2.5);
+    }
+
+    for (let i = state.storms.length - 1; i >= 0; i--) {
+      const s = state.storms[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.angle += dt * 1.4;
+
+      if (s.y < 95 || s.y > canvas.height - 95) s.vy *= -1;
+      if (s.x < -110 || s.x > canvas.width + 110) {
+        state.storms.splice(i, 1, createStorm());
+        continue;
+      }
+
+      for (const rig of state.rigs) {
+        if (Math.hypot(rig.x - s.x, rig.y - s.y) < rig.radius + s.radius * 0.55) {
+          rig.blocked = true;
+        }
+      }
+    }
+
+    for (let i = state.pulses.length - 1; i >= 0; i--) {
+      const p = state.pulses[i];
+      p.r += dt * 90;
+      p.alpha -= dt * 1.8;
+      if (p.alpha <= 0) state.pulses.splice(i, 1);
+    }
+
+    updateHud();
+  }
+
+  function drawChartBackground() {
+    ctx.fillStyle = "#081420";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = "rgba(61, 214, 181, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 40; x < canvas.width; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 40; y < canvas.height; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+
+    // Route lines connecting rigs
+    ctx.strokeStyle = "rgba(224, 179, 84, 0.16)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    for (let r = 0; r < ROWS; r++) {
+      const left = state.rigs[r * COLS];
+      const right = state.rigs[r * COLS + COLS - 1];
+      if (left && right) {
+        ctx.beginPath();
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(right.x, right.y);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
+  function drawRig(rig) {
+    const ready = isRigReady(rig);
+    const angle = (rig.dir * Math.PI) / 2 - Math.PI / 2;
+    const targetAngle = (rig.targetDir * Math.PI) / 2 - Math.PI / 2;
+
+    ctx.save();
+    ctx.translate(rig.x, rig.y);
+
+    // Outer brass/teal ring
+    ctx.beginPath();
+    ctx.arc(0, 0, rig.radius, 0, Math.PI * 2);
+    ctx.fillStyle = rig.blocked ? "rgba(232, 93, 93, 0.15)" : "#0f2233";
+    ctx.fill();
+    ctx.lineWidth = ready ? 3.5 : 2;
+    ctx.strokeStyle = rig.blocked
+      ? "#e85d5d"
+      : ready
+      ? "#3dd6b5"
+      : rig.flash < 0
+      ? "#e85d5d"
+      : "#2d516d";
+    ctx.stroke();
+
+    // Target bearing marker
+    ctx.beginPath();
+    ctx.arc(
+      Math.cos(targetAngle) * (rig.radius - 7),
+      Math.sin(targetAngle) * (rig.radius - 7),
+      6,
+      0,
+      Math.PI * 2
+    );
+    ctx.fillStyle = "#e0b354";
+    ctx.fill();
+
+    // Azimuth needle
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * (rig.radius - 16), Math.sin(angle) * (rig.radius - 16));
+    ctx.strokeStyle = ready ? "#3dd6b5" : "#e6f0f5";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Center seal
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = ready ? "#3dd6b5" : "#1c3850";
+    ctx.fill();
+
+    // Pressure bar below rig
+    const barW = 84;
+    const barH = 8;
+    const bx = -barW / 2;
+    const by = rig.radius + 12;
+
+    ctx.fillStyle = "#13293d";
+    ctx.fillRect(bx, by, barW, barH);
+
+    // Safe band highlight
+    ctx.fillStyle = "rgba(61, 214, 181, 0.28)";
+    ctx.fillRect(bx + barW * SAFE_MIN, by, barW * (SAFE_MAX - SAFE_MIN), barH);
+
+    // Current pressure fill
+    const inSafe = rig.pressure >= SAFE_MIN && rig.pressure <= SAFE_MAX;
+    ctx.fillStyle = rig.pressure > SAFE_MAX ? "#e85d5d" : inSafe ? "#3dd6b5" : "#e0b354";
+    ctx.fillRect(bx, by, barW * rig.pressure, barH);
+
+    ctx.restore();
+  }
+
+  function drawStorms() {
+    for (const s of state.storms) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+
+      const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, s.radius);
+      grad.addColorStop(0, "rgba(232, 93, 93, 0.42)");
+      grad.addColorStop(1, "rgba(232, 93, 93, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(232, 93, 93, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, s.radius * 0.68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawPulses() {
+    for (const p of state.pulses) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(61, 214, 181, ${p.alpha})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
+
+  function loop(timestamp) {
+    if (!state.lastTime) state.lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+    state.lastTime = timestamp;
+
+    update(dt);
+    drawChartBackground();
+    for (const rig of state.rigs) drawRig(rig);
+    drawStorms();
+    drawPulses();
+
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
