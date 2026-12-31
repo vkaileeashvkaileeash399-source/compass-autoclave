@@ -35,3 +35,17 @@ Single-screen 2D logic game built with HTML5 Canvas and vanilla JS.
   - Countdown expiry (`timeLeft <= 0`) triggers `Level N Failed` with exact tray count and score, guarded by `if (state.completed) return;`.
 - **Three Restarts**: `Retry` / `R` calls `resetGame()`, clearing `storms`, `pulses`, `heldKeys`, `selectedRigId`, `dwell`, and `flash` without adding extra `requestAnimationFrame` loops.
 - **Unrun Checks**: Live browser rendering and Web Audio playback were not run in Chrome because `DevToolsActivePort` was unavailable (`chrome://inspect/#remote-debugging` not enabled).
+
+## Release Documentation
+
+- **Controls**:
+  - **Left-click rig / `E` / `W` / `ArrowUp`**: Open steam (+90° azimuth & +pressure)
+  - **Right-click rig / `Shift+Click` / `Q` / `S` / `ArrowDown`**: Vent steam (−pressure)
+  - **`A` / `D` / `ArrowLeft` / `ArrowRight`**: Select rig
+  - **Click glowing center seal / `Space` / `Enter`**: Sterilize aligned rigs in safe pressure band
+  - **`R` / Retry**: Reset current level; **Sound: On/Off**: Toggle Web Audio cues
+- **Winning Steps**:
+  - **Level 1**: Sterilize `4 / 4` sealed trays within `[0.42, 0.74]` before the `45.0s` countdown expires, then click **Next Level**.
+  - **Level 2**: Sterilize `6 / 6` sealed trays within `[0.42, 0.74]` while repositioning around shifting declination storms (`warning -> active -> recovery`) before the `38.0s` countdown expires.
+- **AI Assistance & Team Changes**: Built iteratively across Steps 01–20 with AI assistance for HTML5 Canvas rendering, Web Audio synthesis, and state-machine/test verification.
+- **Open Issues**: Live Chrome DevTools console/audio verification remains unrun until `chrome://inspect/#remote-debugging` is enabled.
