@@ -18,6 +18,17 @@
   const SAFE_MIN = 0.42;
   const SAFE_MAX = 0.74;
 
+  const OPENING_RIGS = [
+    { dir: 1, targetDir: 0, pressure: 0.30 },
+    { dir: 2, targetDir: 1, pressure: 0.48 },
+    { dir: 0, targetDir: 2, pressure: 0.28 },
+    { dir: 3, targetDir: 1, pressure: 0.52 },
+    { dir: 2, targetDir: 0, pressure: 0.35 },
+    { dir: 1, targetDir: 3, pressure: 0.44 },
+    { dir: 3, targetDir: 2, pressure: 0.26 },
+    { dir: 0, targetDir: 3, pressure: 0.50 },
+  ];
+
   const state = {
     running: false,
     score: 0,
@@ -25,6 +36,7 @@
     trays: 0,
     timeLeft: 45,
     lastTime: 0,
+    selectedRigId: null,
     rigs: [],
     storms: [],
     pulses: [],
@@ -42,18 +54,26 @@
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        const targetDir = Math.floor(Math.random() * 4);
-        const startDir = (targetDir + 1 + Math.floor(Math.random() * 3)) % 4;
+        const idx = r * COLS + c;
+        const init = OPENING_RIGS[idx];
         rigs.push({
-          id: r * COLS + c,
+          id: idx,
           x: marginX + c * spacingX,
           y: marginY + r * spacingY,
+          shape: "circle",
           radius: 54,
-          dir: startDir,
-          targetDir,
-          pressure: 0.25 + Math.random() * 0.25,
+          status: "idle",
+          dir: init.dir,
+          targetDir: init.targetDir,
+          pressure: init.pressure,
           blocked: false,
           flash: 0,
+          reset: {
+            dir: init.dir,
+            targetDir: init.targetDir,
+            pressure: init.pressure,
+            status: "idle",
+          },
         });
       }
     }
@@ -77,6 +97,7 @@
     state.combo = 1;
     state.trays = 0;
     state.timeLeft = 45;
+    state.selectedRigId = null;
     state.rigs = createRigs();
     state.storms = [];
     state.pulses = [];
@@ -120,10 +141,11 @@
     state.timeLeft = Math.min(60, state.timeLeft + ready.length * 2.2);
 
     for (const rig of ready) {
+      rig.status = "completed";
       rig.flash = 1;
-      rig.targetDir = Math.floor(Math.random() * 4);
-      rig.dir = (rig.targetDir + 1 + Math.floor(Math.random() * 2)) % 4;
-      rig.pressure = 0.22 + Math.random() * 0.2;
+      rig.targetDir = (rig.targetDir + 1) % 4;
+      rig.dir = (rig.targetDir + 2) % 4;
+      rig.pressure = 0.28;
       state.pulses.push({ x: rig.x, y: rig.y, r: rig.radius, alpha: 1 });
     }
     updateHud();
@@ -131,6 +153,12 @@
 
   function cycleRig(rig, ventOnly) {
     if (!state.running || rig.blocked) return;
+
+    for (const r of state.rigs) {
+      if (r.status === "selected") r.status = "idle";
+    }
+    state.selectedRigId = rig.id;
+    rig.status = "selected";
 
     if (ventOnly) {
       rig.pressure = Math.max(0.08, rig.pressure - 0.16);
@@ -360,16 +388,35 @@
     ctx.save();
     ctx.translate(rig.x, rig.y);
 
-    // Outer brass/teal ring
+    // Outer brass/teal ring (distinct idle, selected, completed states)
+    if (rig.status === "selected") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, rig.radius + 7, 0, Math.PI * 2);
+      ctx.strokeStyle = "#e0b354";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.beginPath();
     ctx.arc(0, 0, rig.radius, 0, Math.PI * 2);
-    ctx.fillStyle = rig.blocked ? "rgba(232, 93, 93, 0.15)" : "#0f2233";
+    ctx.fillStyle = rig.blocked
+      ? "rgba(232, 93, 93, 0.15)"
+      : rig.status === "completed"
+      ? "rgba(61, 214, 181, 0.18)"
+      : rig.status === "selected"
+      ? "#142c42"
+      : "#0f2233";
     ctx.fill();
-    ctx.lineWidth = ready ? 3.5 : 2;
+    ctx.lineWidth = ready || rig.status === "completed" ? 3.5 : rig.status === "selected" ? 3 : 2;
     ctx.strokeStyle = rig.blocked
       ? "#e85d5d"
-      : ready
+      : ready || rig.status === "completed"
       ? "#3dd6b5"
+      : rig.status === "selected"
+      ? "#e0b354"
       : rig.flash < 0
       ? "#e85d5d"
       : "#2d516d";
