@@ -114,12 +114,14 @@
   function createStorm() {
     const fromLeft = Math.random() < 0.5;
     return {
-      x: fromLeft ? -70 : canvas.width + 70,
-      y: 120 + Math.random() * (canvas.height - 240),
+      x: fromLeft ? 120 : canvas.width - 120,
+      y: 130 + Math.random() * (canvas.height - 260),
       vx: (fromLeft ? 1 : -1) * (45 + Math.random() * 35),
       vy: (Math.random() - 0.5) * 26,
       radius: 68,
       angle: 0,
+      phase: "warning",
+      phaseTimer: 1.5,
     };
   }
 
@@ -413,20 +415,39 @@
 
     for (let i = state.storms.length - 1; i >= 0; i--) {
       const s = state.storms[i];
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
       s.angle += dt * 1.4;
+      s.phaseTimer -= dt;
 
-      if (s.y < 95 || s.y > canvas.height - 95) s.vy *= -1;
-      if (s.x < -110 || s.x > canvas.width + 110) {
-        state.storms.splice(i, 1, createStorm());
+      if (s.phase === "warning") {
+        if (s.phaseTimer <= 0) {
+          s.phase = "active";
+          s.phaseTimer = 4.5;
+        }
         continue;
       }
+
+      if (s.phase === "recovery") {
+        if (s.phaseTimer <= 0) {
+          state.storms.splice(i, 1, createStorm());
+        }
+        continue;
+      }
+
+      // Active interval
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.y < 95 || s.y > canvas.height - 95) s.vy *= -1;
+      if (s.x < 60 || s.x > canvas.width - 60) s.vx *= -1;
 
       for (const rig of state.rigs) {
         if (Math.hypot(rig.x - s.x, rig.y - s.y) < rig.radius + s.radius * 0.55) {
           rig.blocked = true;
         }
+      }
+
+      if (s.phaseTimer <= 0) {
+        s.phase = "recovery";
+        s.phaseTimer = 2.0;
       }
     }
 
@@ -635,16 +656,24 @@
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
 
+      const isWarning = s.phase === "warning";
+      const isRecovery = s.phase === "recovery";
+      const color = isWarning
+        ? "224, 179, 84"
+        : isRecovery
+        ? "143, 176, 199"
+        : "232, 93, 93";
+
       const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, s.radius);
-      grad.addColorStop(0, "rgba(232, 93, 93, 0.42)");
-      grad.addColorStop(1, "rgba(232, 93, 93, 0)");
+      grad.addColorStop(0, `rgba(${color}, ${isRecovery ? 0.14 : isWarning ? 0.24 : 0.42})`);
+      grad.addColorStop(1, `rgba(${color}, 0)`);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(232, 93, 93, 0.55)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(${color}, ${isRecovery ? 0.3 : 0.65})`;
+      ctx.lineWidth = isWarning ? 2.5 : 2;
       ctx.setLineDash([8, 8]);
       ctx.beginPath();
       ctx.arc(0, 0, s.radius * 0.68, 0, Math.PI * 2);
