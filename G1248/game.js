@@ -146,6 +146,7 @@
     state.timeLeft = Math.min(60, state.timeLeft + ready.length * 2.2);
 
     for (const rig of ready) {
+      rig.dwell = 0;
       rig.status = "completed";
       rig.flash = 1;
       rig.targetDir = (rig.targetDir + 1) % 4;
