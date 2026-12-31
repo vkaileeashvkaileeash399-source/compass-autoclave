@@ -218,7 +218,7 @@
     state.completed = true;
     overlayTitle.textContent = won ? `Level ${state.level} Complete` : `Level ${state.level} Failed`;
     overlayDesc.textContent = `${reason} (${state.trays} / ${goal} trays, Score: ${state.score}).`;
-    startBtn.textContent = "Retry";
+    startBtn.textContent = won && state.level === 2 ? "Play Again" : "Retry";
     if (won && state.level === 1) {
       nextBtn.classList.remove("hidden");
     } else {
@@ -396,6 +396,9 @@
   });
 
   startBtn.addEventListener("click", () => {
+    if (state.completed && startBtn.textContent === "Play Again") {
+      state.level = 1;
+    }
     resetGame();
     state.running = true;
     overlay.classList.add("hidden");
