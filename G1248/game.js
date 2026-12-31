@@ -114,7 +114,7 @@
     state.hintDismissed = false;
     updateHud();
     if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true);
+      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
 
@@ -127,15 +127,13 @@
     timeVal.style.color = state.timeLeft <= 10 ? "#e85d5d" : "#3dd6b5";
   }
 
-  function completeLevel(won) {
+  function completeLevel(won, reason) {
     updateHud();
     state.running = false;
     state.completed = true;
-    overlayTitle.textContent = won ? "Level 1 Complete" : "Shift Complete";
-    overlayDesc.textContent = won
-      ? `Sterilized ${state.trays} / ${GOAL_TRAYS} sealed trays with a score of ${state.score}.`
-      : `Sterilized ${state.trays} / ${GOAL_TRAYS} sealed trays for a score of ${state.score}.`;
-    startBtn.textContent = "Play Again";
+    overlayTitle.textContent = won ? "Level 1 Complete" : "Level 1 Failed";
+    overlayDesc.textContent = `${reason} (${state.trays} / ${GOAL_TRAYS} trays, Score: ${state.score}).`;
+    startBtn.textContent = "Retry";
     overlay.classList.remove("hidden");
   }
 
@@ -175,7 +173,7 @@
     }
     updateHud();
     if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true);
+      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
 
@@ -208,7 +206,7 @@
     }
     updateHud();
     if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true);
+      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
 
@@ -218,7 +216,7 @@
     rig.pressure = Math.max(0.08, rig.pressure - 0.16);
     updateHud();
     if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true);
+      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
 
@@ -266,7 +264,15 @@
   });
 
   window.addEventListener("keydown", (evt) => {
-    if (!state.running || evt.repeat) return;
+    if (evt.repeat) return;
+    if (evt.code === "KeyR") {
+      evt.preventDefault();
+      resetGame();
+      state.running = true;
+      overlay.classList.add("hidden");
+      return;
+    }
+    if (!state.running) return;
     state.heldKeys.add(evt.code);
 
     if (evt.code === "Space" || evt.code === "Enter") {
@@ -315,7 +321,7 @@
     state.timeLeft -= dt;
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
-      completeLevel(false);
+      completeLevel(false, "Countdown expired before all sealed trays were sterilized.");
       return;
     }
 
@@ -390,7 +396,7 @@
 
     updateHud();
     if (state.trays >= GOAL_TRAYS) {
-      completeLevel(true);
+      completeLevel(true, "All sealed trays sterilized within the safe pressure band.");
     }
   }
 
