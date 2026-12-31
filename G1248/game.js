@@ -19,6 +19,7 @@
   const SAFE_MAX = 0.74;
   const REDLINE = 0.85;
   const DWELL_TARGET = 1.5;
+  const GOAL_TRAYS = 4;
 
   const OPENING_RIGS = [
     { dir: 1, targetDir: 0, pressure: 0.30 },
@@ -33,6 +34,7 @@
 
   const state = {
     running: false,
+    completed: false,
     score: 0,
     combo: 1,
     trays: 0,
@@ -98,6 +100,7 @@
   }
 
   function resetGame() {
+    state.completed = false;
     state.score = 0;
     state.combo = 1;
     state.trays = 0;
@@ -110,14 +113,30 @@
     state.hazardsActive = false;
     state.hintDismissed = false;
     updateHud();
+    if (state.trays >= GOAL_TRAYS) {
+      completeLevel(true);
+    }
   }
 
   function updateHud() {
+    if (state.completed) return;
     scoreVal.textContent = String(state.score);
     comboVal.textContent = `x${state.combo}`;
-    traysVal.textContent = String(state.trays);
+    traysVal.textContent = `${Math.min(state.trays, GOAL_TRAYS)} / ${GOAL_TRAYS}`;
     timeVal.textContent = `${Math.max(0, state.timeLeft).toFixed(1)}s`;
     timeVal.style.color = state.timeLeft <= 10 ? "#e85d5d" : "#3dd6b5";
+  }
+
+  function completeLevel(won) {
+    updateHud();
+    state.running = false;
+    state.completed = true;
+    overlayTitle.textContent = won ? "Level 1 Complete" : "Shift Complete";
+    overlayDesc.textContent = won
+      ? `Sterilized ${state.trays} / ${GOAL_TRAYS} sealed trays with a score of ${state.score}.`
+      : `Sterilized ${state.trays} / ${GOAL_TRAYS} sealed trays for a score of ${state.score}.`;
+    startBtn.textContent = "Play Again";
+    overlay.classList.remove("hidden");
   }
 
   function isRigReady(rig) {
@@ -155,6 +174,9 @@
       state.pulses.push({ x: rig.x, y: rig.y, r: rig.radius, alpha: 1 });
     }
     updateHud();
+    if (state.trays >= GOAL_TRAYS) {
+      completeLevel(true);
+    }
   }
 
   function selectRig(rigId) {
@@ -185,6 +207,9 @@
       rig.flash = -1;
     }
     updateHud();
+    if (state.trays >= GOAL_TRAYS) {
+      completeLevel(true);
+    }
   }
 
   function actionVentSteam(rig) {
@@ -192,6 +217,9 @@
     selectRig(rig.id);
     rig.pressure = Math.max(0.08, rig.pressure - 0.16);
     updateHud();
+    if (state.trays >= GOAL_TRAYS) {
+      completeLevel(true);
+    }
   }
 
   function getCanvasPoint(evt) {
@@ -287,12 +315,7 @@
     state.timeLeft -= dt;
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
-      state.running = false;
-      overlayTitle.textContent = "Shift Complete";
-      overlayDesc.textContent = `Sterilized ${state.trays} sealed trays for a score of ${state.score}.`;
-      startBtn.textContent = "Play Again";
-      overlay.classList.remove("hidden");
-      updateHud();
+      completeLevel(false);
       return;
     }
 
@@ -366,6 +389,9 @@
     }
 
     updateHud();
+    if (state.trays >= GOAL_TRAYS) {
+      completeLevel(true);
+    }
   }
 
   function drawChartBackground() {
